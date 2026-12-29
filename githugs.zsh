@@ -4,20 +4,38 @@
 #
 # A little prompt with a heart that turns red when something breaks
 #
+# NEON COLORS
 # SETTINGS
 # GIT
 # PROMPT
 
+# ==================== NEON COLORS ====================
+
+# GITHUGS_COLORS=neon uses my exact colors from https://githugs.dev/theme
+# This runs before the settings so any color you picked yourself still wins
+if [[ ${GITHUGS_COLORS:-} == neon ]]; then
+  : "${GITHUGS_FOLDER_COLOR:=#cd9afc}" # Orchid
+  : "${GITHUGS_BRANCH_COLOR:=#8af3f2}" # Lagoon
+  : "${GITHUGS_MARKS_COLOR:=#ffdf7e}" # Porch light
+  : "${GITHUGS_GOOD_COLOR:=#d8f54b}" # Neon
+  : "${GITHUGS_BAD_COLOR:=#ff6178}" # Taillight
+
+  # Older terminals only know 256 colors so this picks the closest ones
+  if [[ ${COLORTERM:-} != (truecolor|24bit) ]]; then
+    zmodload zsh/nearcolor 2>/dev/null
+  fi
+fi
+
 # ==================== SETTINGS ====================
 
 # Set your own in .zshrc before this one loads. The colors come from your terminal's theme
-: ${GITHUGS_HEART:=♡}
-: ${GITHUGS_FOLDERS:=2}
-: ${GITHUGS_FOLDER_COLOR:=magenta}
-: ${GITHUGS_BRANCH_COLOR:=cyan}
-: ${GITHUGS_MARKS_COLOR:=yellow}
-: ${GITHUGS_GOOD_COLOR:=green}
-: ${GITHUGS_BAD_COLOR:=red}
+: "${GITHUGS_HEART:=♡}"
+: "${GITHUGS_FOLDERS:=2}"
+: "${GITHUGS_FOLDER_COLOR:=magenta}"
+: "${GITHUGS_BRANCH_COLOR:=cyan}"
+: "${GITHUGS_MARKS_COLOR:=yellow}"
+: "${GITHUGS_GOOD_COLOR:=green}"
+: "${GITHUGS_BAD_COLOR:=red}"
 
 # ==================== GIT ====================
 

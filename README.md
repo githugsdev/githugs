@@ -53,6 +53,12 @@ GITHUGS_BAD_COLOR=red
 
 The colors come from your terminal's theme. Mine is [GitHugs theme](https://githugs.dev/theme).
 
+You can also get my exact colors without changing your terminal. They look best on a dark background:
+
+```
+GITHUGS_COLORS=neon
+```
+
 ## git hug
 
 Type this when you're not sure what to do next. It looks at your project and picks one thing:
