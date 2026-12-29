@@ -1,34 +1,28 @@
-# Boop
+# githugs
 
-A little prompt for zsh. The heart at the end is green when your last command worked and red when it didn't.
+Two little things for your terminal. One is a zsh prompt with a heart that turns red when something breaks. The other is `git hug` for when git yells at you.
 
 ```
 hugs/public main !+ ♡
 ```
 
-See it at [githugs.dev/boop](https://githugs.dev/boop).
+See it at [githugs.dev/terminal](https://githugs.dev/terminal).
 
 ## Get it
 
-You already have zsh if you're on a Mac.
+With [Homebrew](https://brew.sh):
 
 ```
-curl -fsSL https://githugs.dev/boop/boop.zsh -o ~/.boop.zsh
-echo 'source ~/.boop.zsh' >> ~/.zshrc
+brew install githugsdev/tap/githugs
+echo "source $(brew --prefix)/share/githugs/githugs.zsh" >> ~/.zshrc
 exec zsh
 ```
 
-Or with [Homebrew](https://brew.sh):
+Your regular font works. If you use Oh My Zsh or another prompt then make sure the githugs line is the last one in your `~/.zshrc`.
 
-```
-brew install githugsdev/tap/boop
-echo "source $(brew --prefix)/share/boop/boop.zsh" >> ~/.zshrc
-exec zsh
-```
+If you only want `git hug` then skip the last two lines. It works in any shell.
 
-Your regular font works. If you use Oh My Zsh or another prompt then make sure Boop is the last line in your `~/.zshrc`.
-
-## What the marks mean
+## The prompt
 
 | Mark | What it means |
 | --- | --- |
@@ -39,27 +33,82 @@ Your regular font works. If you use Oh My Zsh or another prompt then make sure B
 | `⇡` | You have commits to push |
 | `⇣` | There are commits to pull |
 
-If one shows up and you're not sure what to do next, [git hug](https://github.com/githugsdev/git-hug) tells you.
+### Make it yours
 
-## Make it yours
-
-Put any of these in your `~/.zshrc` above the line that loads Boop:
+Put any of these in your `~/.zshrc` above the line that loads githugs:
 
 ```
-BOOP_HEART="★"
-BOOP_FOLDERS=1
-BOOP_FOLDER_COLOR=blue
-BOOP_BRANCH_COLOR=magenta
-BOOP_MARKS_COLOR=yellow
-BOOP_GOOD_COLOR=green
-BOOP_BAD_COLOR=red
+GITHUGS_HEART="★"
+GITHUGS_FOLDERS=1
+GITHUGS_FOLDER_COLOR=blue
+GITHUGS_BRANCH_COLOR=magenta
+GITHUGS_MARKS_COLOR=yellow
+GITHUGS_GOOD_COLOR=green
+GITHUGS_BAD_COLOR=red
 ```
 
 The colors come from your terminal's theme. Mine is [GitHugs theme](https://githugs.dev/theme).
 
+## git hug
+
+![Typing git hug in a terminal. It says you changed 1 file and offers to run git add. Then git hug push fails, it explains why, and fixes it.](demo.gif)
+
+Type this when you're not sure what to do next. It looks at your project and picks one thing:
+
+```
+git hug
+```
+
+Put `hug` in front of any git command and it'll help if it breaks:
+
+```
+git hug push
+```
+
+It asks before it runs anything. Pressing enter means no.
+
+### Get a hug every time
+
+Add this to your `~/.zshrc` or `~/.bashrc` and you can keep typing regular git commands. It explains the errors and skips the question.
+
+```
+git() { HUG_ASK=no command git hug "$@"; }
+```
+
+Plain `git` by itself does the same thing as `git hug` after this.
+
+### Change the heart
+
+```
+git config --global hug.heart "★"
+```
+
+The colors come from your terminal's theme.
+
+### Add an error
+
+Send me the errors that drive you up a wall. Every one looks like this:
+
+```sh
+*'has no upstream branch'*)
+  explain "GitHub doesn't have this branch yet" "This sends it up and connects them. You only do it once for each branch." \
+    "git push -u $remote $(quote "$branch")" yes
+  ;;
+```
+
+First is what happened, then why, and then the fix. The `yes` means it's safe to offer to run it. Add a test in `tests/test.sh` and run it:
+
+```
+sh tests/test.sh
+```
+
+The tests break git for real in a temporary folder so your stuff is safe.
+
+It only knows git's English messages for now.
+
 ## Take it off
 
-Delete the line that loads Boop from your `~/.zshrc` and open a new terminal.
+Delete the githugs line from your `~/.zshrc` and run `brew uninstall githugs`.
 
 ## Support my projects
 

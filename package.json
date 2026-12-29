@@ -1,0 +1,15 @@
+{
+  "name": "githugs",
+  "version": "1.1.0",
+  "description": "A zsh prompt with a heart and help for when git yells at you",
+  "keywords": ["git", "zsh", "prompt", "cli", "help"],
+  "homepage": "https://githugs.dev/terminal/",
+  "bugs": "https://github.com/githugsdev/githugs/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/githugsdev/githugs.git" },
+  "license": "MIT",
+  "author": "GitHugs (https://githugs.dev)",
+  "bin": { "git-hug": "git-hug" },
+  "files": ["git-hug", "githugs.zsh"],
+  "os": ["darwin", "linux"],
+  "scripts": { "test": "sh tests/test.sh" }
+}

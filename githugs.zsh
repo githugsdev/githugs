@@ -1,6 +1,6 @@
-# BOOP
+# GITHUGS PROMPT
 # Made by githugs
-# https://githugs.dev/boop
+# https://githugs.dev/terminal
 #
 # A little prompt with a heart that turns red when something breaks
 #
@@ -11,21 +11,21 @@
 # ==================== SETTINGS ====================
 
 # Set your own in .zshrc before this one loads. The colors come from your terminal's theme
-: ${BOOP_HEART:=♡}
-: ${BOOP_FOLDERS:=2}
-: ${BOOP_FOLDER_COLOR:=magenta}
-: ${BOOP_BRANCH_COLOR:=cyan}
-: ${BOOP_MARKS_COLOR:=yellow}
-: ${BOOP_GOOD_COLOR:=green}
-: ${BOOP_BAD_COLOR:=red}
+: ${GITHUGS_HEART:=♡}
+: ${GITHUGS_FOLDERS:=2}
+: ${GITHUGS_FOLDER_COLOR:=magenta}
+: ${GITHUGS_BRANCH_COLOR:=cyan}
+: ${GITHUGS_MARKS_COLOR:=yellow}
+: ${GITHUGS_GOOD_COLOR:=green}
+: ${GITHUGS_BAD_COLOR:=red}
 
 # ==================== GIT ====================
 
-# Puts your branch and the marks next to it in boop_git. Empty when you're not in a repo
+# Puts your branch and the marks next to it in githugs_git. Empty when you're not in a repo
 #   ! changed   + ready to commit   ? new   = conflict   ⇡ to push   ⇣ to pull
-boop_check_git() {
+githugs_check_git() {
   emulate -L zsh
-  typeset -g boop_git=''
+  typeset -g githugs_git=''
 
   local line branch commit
   local -A found
@@ -53,10 +53,10 @@ boop_check_git() {
   fi
 
   # A percent sign means something in a prompt so it gets doubled
-  boop_git="%F{$BOOP_BRANCH_COLOR}${branch//\%/%%}%f "
+  githugs_git="%F{$GITHUGS_BRANCH_COLOR}${branch//\%/%%}%f "
   local marks="$found[conflict]$found[changed]$found[ready]$found[new]$found[ahead]$found[behind]"
   if [[ -n $marks ]]; then
-    boop_git+="%F{$BOOP_MARKS_COLOR}$marks%f "
+    githugs_git+="%F{$GITHUGS_MARKS_COLOR}$marks%f "
   fi
 }
 
@@ -64,6 +64,6 @@ boop_check_git() {
 
 setopt prompt_subst
 autoload -Uz add-zsh-hook
-add-zsh-hook precmd boop_check_git
+add-zsh-hook precmd githugs_check_git
 
-PROMPT='%F{$BOOP_FOLDER_COLOR}%$BOOP_FOLDERS~%f $boop_git%(?.%F{$BOOP_GOOD_COLOR}.%F{$BOOP_BAD_COLOR})$BOOP_HEART%f '
+PROMPT='%F{$GITHUGS_FOLDER_COLOR}%$GITHUGS_FOLDERS~%f $githugs_git%(?.%F{$GITHUGS_GOOD_COLOR}.%F{$GITHUGS_BAD_COLOR})$GITHUGS_HEART%f '

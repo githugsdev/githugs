@@ -1,0 +1,461 @@
+#!/bin/sh
+#
+# GIT HUG
+# Made by githugs
+# https://github.com/githugsdev/githugs
+#
+# Tells you what went wrong when git yells at you and how to fix it
+#
+#   git hug          what's going on in this project and what to do next
+#   git hug push     runs git push and explains it if it breaks. Works with any git command
+#
+# SETTINGS
+# HELPERS
+# WHAT WENT WRONG
+# HOW'S IT GOING
+# SAYING IT
+# RUNNING GIT
+# START
+
+# ==================== SETTINGS ====================
+
+heart=$(git config hug.heart 2>/dev/null) || heart="♡"
+
+if [ -t 2 ] && [ -z "$NO_COLOR" ]; then
+  pink=$(printf '\033[35m') green=$(printf '\033[32m') bold=$(printf '\033[1m') plain=$(printf '\033[0m')
+else
+  pink='' green='' bold='' plain=''
+fi
+
+# ==================== HELPERS ====================
+
+# What happened, why, and the command that fixes it if there is one.
+# The last one says if it's safe to run it for you. Leave it out when someone has to fill in a blank
+explain() {
+  title=$1 why=$2 fix=${3-} can_run=${4-}
+}
+
+# Puts quotes around anything that has more than plain letters in it
+quote() {
+  for word; do
+    case $word in
+      '' | *[!A-Za-z0-9_./:=@%+-]*) word="'$(printf '%s' "$word" | sed "s/'/'\\\\''/g")'" ;;
+    esac
+    printf '%s%s' "$space" "$word"
+    space=' '
+  done
+  space=''
+}
+space=''
+
+# The first thing between quotes in what git said
+quoted() {
+  printf '%s\n' "$said" | sed -n "s/^[^']*'\([^']*\)'.*/\1/p" | head -n 1
+}
+
+# The rest of the line after some words
+after() {
+  printf '%s\n' "$said" | sed -n "s/.*$1//p" | head -n 1
+}
+
+current_branch() {
+  git symbolic-ref --quiet --short HEAD 2>/dev/null
+}
+
+first_remote() {
+  git remote 2>/dev/null | grep -x origin || git remote 2>/dev/null | head -n 1
+}
+
+has_commits() {
+  git rev-parse --verify --quiet HEAD >/dev/null 2>&1
+}
+
+# Files that still have <<<<<<< in them
+conflicts() {
+  git -c core.quotePath=false diff --name-only --diff-filter=U --relative 2>/dev/null
+}
+
+is_rebasing() {
+  folder=$(git rev-parse --git-dir 2>/dev/null)
+  [ -d "$folder/rebase-merge" ] || [ -d "$folder/rebase-apply" ]
+}
+
+# ==================== WHAT WENT WRONG ====================
+
+explain_conflict() {
+  finish="commit"
+  if is_rebasing; then
+    finish="run git rebase --continue"
+  fi
+  files=$(conflicts | head -n 3 | paste -s -d, - | sed 's/,/, /g')
+
+  explain "Two people changed the same lines" \
+    "Open ${files:-the files} and look for <<<<<<<. Keep the part you want and delete the markers. Then add it and $finish." \
+    "git add ."
+}
+
+# Uses what git said and the command you typed. Returns 1 if it doesn't know this one.
+# Order matters because some errors say two of these at once
+explain_error() {
+  action=$1
+  branch=$(current_branch)
+  remote=$(first_remote)
+  remote=${remote:-origin}
+  explain '' ''
+
+  case $said in
+
+    # --- Getting started ---
+
+    *'not a git repository'*)
+      explain "This folder isn't a git project" \
+        "You might be one folder off. Use cd to go to your project. If this is a brand new one then start it." \
+        "git init" yes
+      ;;
+
+    *'is not a git command'*)
+      similar=$(printf '%s\n' "$said" | sed -n '/most similar command/{n;s/^[[:space:]]*//p;}')
+      if [ -n "$similar" ]; then
+        shift
+        explain "There's no git $action" "It looks like a typo." "git $(quote "$similar" "$@")" yes
+      else
+        explain "There's no git $action" "Git doesn't have that one. This lists the ones it does have." "git help" yes
+      fi
+      ;;
+
+    *'detected dubious ownership'*)
+      explain "This folder belongs to someone else on this computer" \
+        "Git won't touch it until you say you trust it. Only do this if you know where it came from." \
+        "git config --global --add safe.directory $(quote "$(quoted)")"
+      ;;
+
+    *'index.lock'*'File exists'*)
+      explain "Another git is still working, or one crashed" \
+        "Close anything else that's using this project, like your editor or another terminal, and try again. If nothing else is open then take off the lock." \
+        "rm $(quote "$(quoted)")"
+      ;;
+
+    # --- Committing ---
+
+    *'Author identity unknown'* | *'Please tell me who you are'*)
+      explain "Git doesn't know who you are yet" \
+        "Every commit has a name and an email on it. Set your email like this and do the same for user.name." \
+        'git config --global user.email "you@example.com"'
+      ;;
+
+    *'does not have any commits yet'*)
+      explain "There aren't any commits here yet" "Make your first one and this will work." \
+        'git commit --allow-empty -m "Start"' yes
+      ;;
+
+    # --- Files in the way ---
+
+    *'untracked working tree files would be'*)
+      explain "You have a new file with the same name as one that's coming in" \
+        "Git doesn't want to erase yours. This puts yours away so you can compare them after." \
+        "git stash --include-untracked" yes
+      ;;
+
+    *'local changes'*'would be overwritten'* | *'You have unstaged changes'* | *'index contains uncommitted changes'*)
+      explain "You have changes you haven't committed" \
+        "Git stopped so you don't lose them. This puts them away. Try your command again and then bring them back with git stash pop." \
+        "git stash" yes
+      ;;
+
+    *'did not match any file'*)
+      name=$(quoted)
+      if [ "$action" = checkout ]; then
+        explain "There's no branch or file called $name" "Check the spelling. This lists your branches." "git branch --all" yes
+      else
+        explain "Git can't find $name" "Check the spelling and the folder you're in. This shows the files git sees." "git status" yes
+      fi
+      ;;
+
+    # --- Branches ---
+
+    *'invalid reference: '*)
+      name=$(after 'invalid reference: ')
+      explain "There's no branch called $name" "Check the spelling with git branch. If you wanted to make a new one then use -c." \
+        "git switch -c $(quote "$name")" yes
+      ;;
+
+    *' branch named '*' already exists'*)
+      name=$(quoted)
+      explain "You already have a branch called $name" "You can go to it instead of making it again." "git switch $(quote "$name")" yes
+      ;;
+
+    *'annot delete branch'* | *'used by worktree at'*)
+      explain "You're on that branch right now" "Go to a different branch first and then delete it." "git switch -" yes
+      ;;
+
+    *'is not fully merged'*)
+      explain "That branch has work that isn't anywhere else yet" \
+        "Deleting it would lose those commits. Merge it first, or use a capital -D instead of -d if you really want it gone."
+      ;;
+
+    # --- Merging ---
+
+    *'refusing to merge unrelated histories'*)
+      explain "These two projects don't share any history" \
+        "This happens when you make a repo on GitHub with a README and then connect a project you already had. This puts them together." \
+        "git pull $remote $(quote "${branch:-main}") --allow-unrelated-histories --no-rebase" yes
+      ;;
+
+    *'You have not concluded your merge'*)
+      explain "You're in the middle of a merge" "Finish it with a commit. If you'd rather go back to before it started use git merge --abort." \
+        "git commit --no-edit" yes
+      ;;
+
+    *'unmerged files'* | *'could not apply '*)
+      explain_conflict
+      ;;
+
+    # --- Pushing and pulling ---
+
+    *'has no upstream branch'*)
+      explain "GitHub doesn't have this branch yet" "This sends it up and connects them. You only do it once for each branch." \
+        "git push -u $remote $(quote "$branch")" yes
+      ;;
+
+    *'There is no tracking information'*)
+      explain "This branch isn't connected to one on GitHub" "Git doesn't know where to pull from. This connects them." \
+        "git branch --set-upstream-to=$(quote "$remote/$branch")" yes
+      ;;
+
+    *'You are not currently on a branch'*)
+      explain "You're looking at an old commit and you're not on a branch" "Put a name on where you are so you don't lose your work." \
+        "git switch -c my-work" yes
+      ;;
+
+    *'Need to specify how to reconcile'* | *'Not possible to fast-forward'*)
+      explain "You and GitHub both have new commits" "This gets theirs and then puts yours on top." "git pull --rebase" yes
+      ;;
+
+    *'Push cannot contain secrets'*)
+      explain "There's a password or a key in your commits" \
+        "GitHub stopped it so it doesn't get out. Take it out of your commits, and make a new key to be safe."
+      ;;
+
+    *'GH001'* | *'exceeds GitHub'*)
+      explain "One of your files is too big for GitHub" \
+        "The limit is 100 MB. Deleting it now isn't enough because it's still in your commits. This undoes the commits you haven't pushed and keeps your files. Then add the big one to .gitignore and commit again." \
+        "git reset --soft $(quote "$remote/${branch:-main}")"
+      ;;
+
+    *'protected branch hook declined'* | *'GH006'* | *'GH013'*)
+      explain "You can't push straight to ${branch:-this branch}" "It's protected. Make your own branch, push that one, and open a pull request." \
+        "git switch -c my-changes" yes
+      ;;
+
+    *'(fetch first)'* | *'(non-fast-forward)'*)
+      explain "GitHub has commits that you don't have yet" "This gets them and puts yours on top. Then push again." "git pull --rebase" yes
+      ;;
+
+    *'src refspec '*' does not match any'*)
+      if has_commits; then
+        explain "You don't have a branch with that name" "The one you're on is called $branch." "git push -u $remote $(quote "$branch")" yes
+      else
+        explain "There's nothing to push yet" "Make your first commit and then push." 'git add . && git commit -m "Start"' yes
+      fi
+      ;;
+
+    *'remote '*' already exists'*)
+      name=$(printf '%s\n' "$said" | sed -n 's/.*remote \(.*\) already exists.*/\1/p')
+      for address; do :; done
+      explain "You already have a remote called $name" "You can change where it goes instead." \
+        "git remote set-url $(quote "$name" "$address")" yes
+      ;;
+
+    *'No configured push destination'* | *'does not appear to be a git repository'* | *'No such remote'*)
+      explain "This project isn't connected to GitHub yet" "Make a repo on GitHub and copy its address. Then connect it with this." \
+        "git remote add origin https://github.com/YOU/REPO.git"
+      ;;
+
+    # --- Signing in and the internet ---
+
+    *'Permission denied (publickey)'*)
+      explain "GitHub doesn't know this computer's SSH key" "Add your key at github.com/settings/keys. This checks if it worked." "ssh -T git@github.com" yes
+      ;;
+
+    *'Authentication failed'* | *'could not read Username'* | *'Invalid username or token'* | *'Password authentication is not supported'*)
+      explain "You're not signed in" "GitHub doesn't take your password in the terminal anymore. The easy way to sign in is their gh app from cli.github.com." "gh auth login"
+      ;;
+
+    *'Repository not found'* | *'repository '*' not found'*)
+      explain "That repo isn't there, or you're not allowed to see it" "Check the address for typos and check that you're signed in to the right account." "git remote -v"
+      ;;
+
+    *'Could not resolve host'* | *'Failed to connect to'*)
+      explain "You can't reach the internet right now" "Check your wifi and try again. Your work is safe on your computer."
+      ;;
+
+    *'already exists and is not an empty directory'*)
+      name=$(quoted)
+      explain "You already have a folder called $name" "You might have cloned it before. Go look." "cd $(quote "$name")"
+      ;;
+
+    # --- Git says these two somewhere else so this checks for itself ---
+
+    *)
+      if [ -n "$(conflicts)" ]; then
+        explain_conflict
+      elif [ "$action" = commit ] && git diff --cached --quiet 2>/dev/null; then
+        if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+          explain "You didn't pick any files to commit" "This adds everything you changed. Then commit again." "git add ." yes
+        else
+          explain "There's nothing new to commit" "Everything is already saved in your last commit."
+        fi
+      else
+        return 1
+      fi
+      ;;
+  esac
+}
+
+# ==================== HOW'S IT GOING ====================
+
+# 1 file, 2 files
+count_files() {
+  if [ "$1" -eq 1 ]; then echo "1 file"; else echo "$1 files"; fi
+}
+count_commits() {
+  if [ "$1" -eq 1 ]; then echo "1 commit"; else echo "$1 commits"; fi
+}
+
+# Looks at the project and picks the one thing to do next
+explain_project() {
+  said=$(git rev-parse --is-inside-work-tree 2>&1) || { explain_error status; return; }
+
+  branch=$(current_branch)
+  remote=$(first_remote)
+  changes=$(git status --porcelain)
+  waiting=$(printf '%s' "$changes" | grep -c '^.[^ ]')
+  ready=$(printf '%s' "$changes" | grep -c '^[^ ?]')
+
+  if [ -n "$(conflicts)" ]; then
+    explain_conflict
+  elif is_rebasing; then
+    explain "You're in the middle of a rebase" "Keep going with this. If you'd rather go back to before it started use git rebase --abort." "git rebase --continue" yes
+  elif [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ]; then
+    said='You have not concluded your merge' && explain_error merge
+  elif [ "$waiting" -gt 0 ]; then
+    explain "You changed $(count_files "$waiting")" "This gets everything ready to commit." "git add ." yes
+  elif [ "$ready" -gt 0 ]; then
+    explain "$(count_files "$ready") ready to commit" "Save it with a few words about what you did." 'git commit -m "What I did"'
+  elif ! has_commits; then
+    explain "This project is brand new" "Make a file and come back. A README is a good first one."
+  elif [ -z "$branch" ]; then
+    said='You are not currently on a branch' && explain_error push
+  elif [ -z "$remote" ]; then
+    said='No configured push destination' && explain_error push
+  elif ! git rev-parse --verify --quiet '@{upstream}' >/dev/null 2>&1; then
+    said='has no upstream branch' && explain_error push
+  else
+    mine=$(git rev-list --count '@{upstream}..')
+    theirs=$(git rev-list --count '..@{upstream}')
+    if [ "$theirs" -gt 0 ]; then
+      explain "GitHub has $(count_commits "$theirs") you don't have" "This gets them. If you have your own they go on top." "git pull --rebase" yes
+    elif [ "$mine" -gt 0 ]; then
+      explain "You have $(count_commits "$mine") that GitHub doesn't have" "Send it up." "git push" yes
+    else
+      explain "You're all good" "Everything is committed and pushed. Go drink some water."
+    fi
+  fi
+}
+
+# ==================== SAYING IT ====================
+
+say() {
+  width=$(tput cols 2>/dev/null || echo 80)
+  if [ "$width" -gt 80 ]; then
+    width=80
+  fi
+
+  {
+    printf '\n%s%s%s %s%s%s\n' "$pink" "$heart" "$plain" "$bold" "$title" "$plain"
+    printf '%s\n' "$why" | fold -s -w $((width - 2)) | sed 's/^/  /'
+    if [ -n "$fix" ]; then
+      printf '\n  %s%s%s\n' "$green" "$fix" "$plain"
+    fi
+    echo
+  } >&2
+}
+
+# Asks before it runs anything. Pressing enter means no
+offer() {
+  if [ -z "$can_run" ] || [ "$HUG_ASK" = no ] || [ ! -t 0 ] || [ ! -t 2 ]; then
+    return 1
+  fi
+  printf '  Run it? y/N ' >&2
+  read -r answer
+  echo >&2
+
+  case $answer in
+    [Yy]*) sh -c "$fix" ;;
+    *) return 1 ;;
+  esac
+}
+
+# ==================== RUNNING GIT ====================
+
+# Shows you everything like normal and keeps a copy of what git complained about
+run_git() {
+  desk=$(mktemp -d "${TMPDIR:-/tmp}/git-hug.XXXXXX") || exec git "$@"
+  trap 'rm -rf "$desk"' EXIT
+  trap 'exit 130' INT
+  mkfifo "$desk/pipe"
+  { tee "$desk/said" <"$desk/pipe" >&2; : >"$desk/done"; } &
+
+  git "$@" 2>"$desk/pipe"
+  result=$?
+
+  # Lets the last words come through first. Gives up after a second
+  tries=0
+  while [ ! -e "$desk/done" ] && [ $tries -lt 100 ]; do
+    sleep 0.01
+    tries=$((tries + 1))
+  done
+
+  said=$(cat "$desk/said")
+  return $result
+}
+
+# ==================== START ====================
+
+# So git hug hug still works
+if [ "$1" = hug ]; then
+  shift
+fi
+
+case $1 in
+  '')
+    explain_project
+    say
+    offer
+    exit 0
+    ;;
+  -h)
+    sed -n '/^# Tells you/,/^#   git hug push/s/^# \{0,1\}//p' "$0"
+    exit 0
+    ;;
+esac
+
+# Git hides the progress bar when someone's listening so this asks for it back
+if [ -t 2 ]; then
+  case $1 in
+    clone | fetch | pull | push)
+      action=$1
+      shift
+      set -- "$action" --progress "$@"
+      ;;
+  esac
+fi
+
+run_git "$@"
+result=$?
+
+if [ "$result" -ne 0 ] && [ "$result" -ne 130 ] && explain_error "$@"; then
+  say
+  offer && exit 0
+fi
+exit "$result"
