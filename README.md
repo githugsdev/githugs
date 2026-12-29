@@ -39,25 +39,28 @@ If you don't want the prompt then skip the last two lines. `git hug` and `git by
 
 ### Make it yours
 
-Put any of these in your `~/.zshrc` above the line that loads githugs:
+Change it with the `githugs` command. You'll see it right away and it remembers for next time:
 
 ```
-GITHUGS_HEART="★"
-GITHUGS_FOLDERS=1
-GITHUGS_FOLDER_COLOR=blue
-GITHUGS_BRANCH_COLOR=magenta
-GITHUGS_MARKS_COLOR=yellow
-GITHUGS_GOOD_COLOR=green
-GITHUGS_BAD_COLOR=red
+githugs heart ★
+githugs folders 1
+githugs colors neon
+githugs folder bubblegum
 ```
 
-The colors come from your terminal's theme. Mine is [GitHugs theme](https://githugs.dev/theme).
+| Command | What it changes |
+| --- | --- |
+| `githugs` | Nothing. It shows what you have now |
+| `githugs heart` | The heart. Any character or emoji works |
+| `githugs folders` | How many folders to show. `0` is all of them |
+| `githugs colors` | `neon` for my colors or `terminal` for your terminal's theme |
+| `githugs folder`, `branch`, `marks`, `good`, or `bad` | The color of that part |
+| `githugs help` | Nothing. It lists the commands and the color names |
+| `githugs reset` | Puts everything back |
 
-You can also get my exact colors without changing your terminal. They look best on a dark background:
+The neon colors look best on a dark background. They're from [GitHugs theme](https://githugs.dev/theme).
 
-```
-GITHUGS_COLORS=neon
-```
+Your picks are saved in `~/.config/githugs/settings.zsh`. You can also put settings in your `~/.zshrc` like `GITHUGS_HEART="★"` or `GITHUGS_FOLDER_COLOR=blue`. The command wins if you do both.
 
 ## git hug
 

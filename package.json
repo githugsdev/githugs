@@ -1,6 +1,6 @@
 {
   "name": "githugs",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A zsh prompt with a heart and help for when git yells at you",
   "keywords": ["git", "zsh", "prompt", "cli", "help"],
   "homepage": "https://githugs.dev/terminal/",
@@ -11,5 +11,5 @@
   "bin": { "git-hug": "git-hug", "git-bye": "git-bye" },
   "files": ["git-hug", "git-bye", "githugs.zsh"],
   "os": ["darwin", "linux"],
-  "scripts": { "test": "sh tests/test.sh && sh tests/bye.sh" }
+  "scripts": { "test": "sh tests/test.sh && sh tests/bye.sh && zsh -f tests/prompt.zsh" }
 }
