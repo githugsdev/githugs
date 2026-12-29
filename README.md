@@ -51,8 +51,6 @@ The colors come from your terminal's theme. Mine is [GitHugs theme](https://gith
 
 ## git hug
 
-![Typing git hug in a terminal. It says you changed 1 file and offers to run git add. Then git hug push fails, it explains why, and fixes it.](demo.gif)
-
 Type this when you're not sure what to do next. It looks at your project and picks one thing:
 
 ```
