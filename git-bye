@@ -1,0 +1,105 @@
+#!/bin/sh
+#
+# GIT BYE
+# Made by githugs
+# https://github.com/githugsdev/githugs
+#
+# Tells you what you forgot to commit or push before you close your laptop
+#
+#   git bye            checks every project in ~/Developer
+#   git bye ~/Code     checks a different folder
+#
+# SETTINGS
+# HELPERS
+# START
+
+# ==================== SETTINGS ====================
+
+heart=$(git config --global hug.heart) || heart="♡"
+folder=${1:-$(git config --global bye.folder)}
+folder=${folder:-$HOME/Developer}
+
+if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
+  pink=$(printf '\033[35m') yellow=$(printf '\033[33m') green=$(printf '\033[32m') plain=$(printf '\033[0m')
+else
+  pink='' yellow='' green='' plain=''
+fi
+
+# ==================== HELPERS ====================
+
+# Every folder with a .git in it. Skips node_modules and names that start with a dot or an underscore
+find_projects() {
+  find . -maxdepth 3 \
+    -name .git -type d -prune -print -o \
+    \( -name node_modules -o -name '_*' -o -name '.?*' \) -prune |
+    sed -e 's|/\.git$||' -e 's|^\./||' | sort
+}
+
+# Files you changed or added since your last commit
+count_to_commit() {
+  git -C "$1" --no-optional-locks status --porcelain | wc -l | tr -d ' '
+}
+
+# Commits on any of your branches that aren't online yet
+count_to_push() {
+  git -C "$1" rev-list --count --branches --not --remotes
+}
+
+is_online() {
+  [ -n "$(git -C "$1" remote)" ]
+}
+
+# ==================== START ====================
+
+if [ "$1" = -h ]; then
+  sed -n '/^# Tells you/,/^#   git bye ~/s/^# \{0,1\}//p' "$0"
+  exit 0
+fi
+
+if ! cd "$folder" 2>/dev/null; then
+  echo "I can't find $folder. Tell me where your projects are:" >&2
+  echo "  git config --global bye.folder ~/Code" >&2
+  exit 2
+fi
+
+forgot=0
+offline=''
+
+while read -r project; do
+  [ -n "$project" ] || continue
+
+  to_commit=$(count_to_commit "$project")
+  to_push=0
+  if is_online "$project"; then
+    to_push=$(count_to_push "$project")
+  else
+    offline="$offline $project"
+  fi
+
+  if [ "$to_commit" -eq 0 ] && [ "$to_push" -eq 0 ]; then
+    continue
+  fi
+
+  if [ "$forgot" -eq 0 ]; then
+    printf '\n%s%s%s Before you go\n\n' "$pink" "$heart" "$plain"
+  fi
+  forgot=$((forgot + 1))
+
+  words=''
+  [ "$to_commit" -eq 0 ] || words="$to_commit to commit  "
+  [ "$to_push" -eq 0 ] || words="$words$to_push to push"
+  printf '  %-24s %s%s%s\n' "$project" "$yellow" "$words" "$plain"
+done <<END
+$(find_projects)
+END
+
+if [ "$forgot" -eq 0 ]; then
+  printf '\n%s%s%s Everything is pushed. Bye!!\n' "$green" "$heart" "$plain"
+fi
+if [ -n "$offline" ]; then
+  printf '\n  Only on this computer:%s\n' "$offline"
+fi
+echo
+
+# So you can do git bye && exit
+[ "$forgot" -eq 0 ]

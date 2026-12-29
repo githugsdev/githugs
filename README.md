@@ -1,6 +1,10 @@
 # githugs
 
-Two little things for your terminal. One is a zsh prompt with a heart that turns red when something breaks. The other is `git hug` for when git yells at you.
+Little things for your terminal:
+
+- A zsh prompt with a heart that turns red when something breaks
+- `git hug` for when git yells at you
+- `git bye` for when you're done for the night
 
 ```
 hugs/public main !+ ♡
@@ -20,7 +24,7 @@ exec zsh
 
 Your regular font works. If you use Oh My Zsh or another prompt then make sure the githugs line is the last one in your `~/.zshrc`.
 
-If you only want `git hug` then skip the last two lines. It works in any shell.
+If you don't want the prompt then skip the last two lines. `git hug` and `git bye` work in any shell.
 
 ## The prompt
 
@@ -103,6 +107,39 @@ sh tests/test.sh
 The tests break git for real in a temporary folder so your stuff is safe.
 
 It only knows git's English messages for now.
+
+## git bye
+
+Type this before you close your laptop. It checks every project you have and tells you what you forgot to commit or push:
+
+```
+git bye
+```
+
+```
+♡ Before you go
+
+  links                    2 to commit  1 to push
+  search                   1 to push
+
+  Only on this computer: hq
+```
+
+It only looks. It never commits or pushes for you.
+
+It checks `~/Developer`. If your projects are in a different folder then tell it where:
+
+```
+git config --global bye.folder ~/Code
+```
+
+Folders that start with a dot or an underscore get skipped.
+
+This closes your terminal if everything is pushed and stays open if it isn't:
+
+```
+git bye && exit
+```
 
 ## Take it off
 
