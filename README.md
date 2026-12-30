@@ -76,7 +76,7 @@ Put `hug` in front of any git command and it'll help if it breaks:
 git hug push
 ```
 
-It asks before it runs anything. Pressing enter means no.
+It asks before it runs anything. Pressing enter means no. If the fix breaks too then it explains that one.
 
 ### Get a hug every time
 

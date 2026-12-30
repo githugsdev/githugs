@@ -174,8 +174,18 @@ github_says "You can't push straight to main" "git switch -c my-changes" "remote
 github_says "GitHub doesn't know this computer's SSH key" "ssh -T git@github.com" "git@github.com: Permission denied (publickey).
 fatal: Could not read from remote repository."
 github_says "You're not signed in" "gh auth login" "fatal: Authentication failed for 'https://github.com/a/b.git/'"
-github_says "That repo isn't there, or you're not allowed to see it" "git remote -v" "remote: Repository not found.
+case $(uname) in Darwin) opener=open ;; *) opener=xdg-open ;; esac
+github_says "This repo isn't on GitHub yet" "$opener 'https://github.com/new?owner=a&name=b'" "remote: Repository not found.
 fatal: repository 'https://github.com/a/b.git/' not found"
+github_says "This repo isn't on GitHub yet" "$opener 'https://github.com/new?owner=githugsdev&name=.github'" "remote: Repository not found.
+fatal: repository 'https://github.com/githugsdev/.github.git/' not found"
+git remote add origin git@github.com:a/my.site.git
+github_says "This repo isn't on GitHub yet" "$opener 'https://github.com/new?owner=a&name=my.site'" "ERROR: Repository not found.
+fatal: Could not read from remote repository."
+git remote set-url origin https://example.com/a/b.git
+github_says "That repo isn't there, or you're not allowed to see it" "git remote -v" "remote: Repository not found.
+fatal: repository 'https://example.com/a/b.git/' not found"
+git remote remove origin
 github_says "You can't reach the internet right now" "" "fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com"
 
 
@@ -208,8 +218,34 @@ check "You have 1 commit that GitHub doesn't have" "git push"
 git switch -qc "it's cozy/$(printf 'hi')" 2>/dev/null || git switch -qc cozy
 check "GitHub doesn't have this branch yet" "git push -u origin cozy"
 
+# --- Before the first push ---
+
+project=$PWD
+
+# A pretend git that says the repo isn't there
+fresh; save a.txt one
+git remote add origin https://github.com/githugsdev/.github.git
+pretend=$(mktemp -d)
+cat >"$pretend/git" <<END
+#!/bin/sh
+case " \$* " in
+  *' push '* | *' ls-remote '*)
+    echo "remote: Repository not found." >&2
+    echo "fatal: repository 'https://github.com/githugsdev/.github.git/' not found" >&2
+    exit 128
+    ;;
+esac
+exec "$(command -v git)" "\$@"
+END
+chmod +x "$pretend/git"
+
+title="This repo isn't on GitHub yet" fix="$opener 'https://github.com/new?owner=githugsdev&name=.github'"
+output=$(PATH=$pretend:$PATH git-hug 2>&1 </dev/null)
+printf '%s\n' "$output" | grep -qxF "♡ $title" && printf '%s\n' "$output" | grep -qxF "  $fix" && passed=$((passed + 1)) || fail "Wrong words"
+
 # --- Staying out of the way ---
 
+cd "$project" || exit
 git switch -q main
 output=$(git hug status --short 2>&1); [ $? -eq 0 ] && [ -z "$output" ] && passed=$((passed + 1)) || fail "Changed something that works" status
 output=$(git hug rev-parse --verify nope 2>&1); [ $? -eq 128 ] && ! printf '%s' "$output" | grep -q ♡ && passed=$((passed + 1)) || fail "Made something up" rev-parse

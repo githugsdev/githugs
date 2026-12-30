@@ -1,6 +1,6 @@
 {
   "name": "githugs",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A zsh prompt with a heart and help for when git yells at you",
   "keywords": ["git", "zsh", "prompt", "cli", "help"],
   "homepage": "https://githugs.dev/terminal/",

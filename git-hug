@@ -70,6 +70,26 @@ has_commits() {
   git rev-parse --verify --quiet HEAD >/dev/null 2>&1
 }
 
+# The owner and the name of the repo, like githugsdev/githugs. Nothing if it isn't on GitHub
+github_repo() {
+  address=$(printf '%s\n' "$said" | sed -n "s/.*repository '\(.*\)' not found.*/\1/p" | head -n 1)
+  address=${address:-$(git remote get-url --push "$remote" 2>/dev/null)}
+  printf '%s\n' "$address" | sed -n 's|/$||; s|\.git$||; s|.*github\.com[:/]\([^/]*/[^/]*\)$|\1|p'
+}
+
+# Asks GitHub if the repo is there. It never asks you to sign in
+is_missing_online() {
+  [ -n "$(github_repo)" ] || return 1
+  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=5' \
+    git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 ls-remote "$remote" 2>&1 >/dev/null </dev/null |
+    grep -qi 'repository.*not found'
+}
+
+# Macs and Linux have different names for this
+opener() {
+  if [ "$(uname)" = Darwin ]; then echo open; else echo xdg-open; fi
+}
+
 # Files that still have <<<<<<< in them
 conflicts() {
   git -c core.quotePath=false diff --name-only --diff-filter=U --relative 2>/dev/null
@@ -92,6 +112,20 @@ explain_conflict() {
   explain "Two people changed the same lines" \
     "Open ${files:-the files} and look for <<<<<<<. Keep the part you want and delete the markers. Then add it and $finish." \
     "git add ."
+}
+
+# Yours isn't there yet, or it's a typo in someone else's. GitHub says the same thing for both
+explain_missing_repo() {
+  repo=$(github_repo)
+
+  if [ "$1" = push ] && [ -n "$repo" ]; then
+    explain "This repo isn't on GitHub yet" \
+      "GitHub can't find $repo. This opens the page to make it. Leave the README off so it starts out empty and then push again. If you already made it then check that you're signed in to the right account." \
+      "$(opener) $(quote "https://github.com/new?owner=${repo%/*}&name=${repo#*/}")" yes
+  else
+    explain "That repo isn't there, or you're not allowed to see it" \
+      "Check the address for typos and check that you're signed in to the right account." "git remote -v"
+  fi
 }
 
 # Uses what git said and the command you typed. Returns 1 if it doesn't know this one.
@@ -282,7 +316,7 @@ explain_error() {
       ;;
 
     *'Repository not found'* | *'repository '*' not found'*)
-      explain "That repo isn't there, or you're not allowed to see it" "Check the address for typos and check that you're signed in to the right account." "git remote -v"
+      explain_missing_repo "$action"
       ;;
 
     *'Could not resolve host'* | *'Failed to connect to'*)
@@ -349,7 +383,12 @@ explain_project() {
   elif [ -z "$remote" ]; then
     said='No configured push destination' && explain_error push
   elif ! git rev-parse --verify --quiet '@{upstream}' >/dev/null 2>&1; then
-    said='has no upstream branch' && explain_error push
+    said=''
+    if is_missing_online; then
+      explain_missing_repo push
+    else
+      said='has no upstream branch' && explain_error push
+    fi
   else
     mine=$(git rev-list --count '@{upstream}..')
     theirs=$(git rev-list --count '..@{upstream}')
@@ -381,6 +420,15 @@ say() {
   } >&2
 }
 
+# If the fix is a git command then it gets a hug too in case that one breaks
+run_fix() {
+  case $fix in
+    *'&&'*) sh -c "$fix" ;;
+    'git '*) sh -c "sh \"\$0\" ${fix#git }" "$0" ;;
+    *) sh -c "$fix" ;;
+  esac
+}
+
 # Asks before it runs anything. Pressing enter means no
 offer() {
   if [ -z "$can_run" ] || [ "$HUG_ASK" = no ] || [ ! -t 0 ] || [ ! -t 2 ]; then
@@ -391,7 +439,7 @@ offer() {
   echo >&2
 
   case $answer in
-    [Yy]*) sh -c "$fix" ;;
+    [Yy]*) run_fix ;;
     *) return 1 ;;
   esac
 }
